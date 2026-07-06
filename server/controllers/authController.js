@@ -16,25 +16,40 @@ const login = async (req, res) => {
       });
     }
 
-    console.log(`[AUTH BYPASS] Automatically approving login for username: ${username}`);
+    // 2. Find User
+    const user = await User.findOne({ username: username.toLowerCase() });
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid username or password'
+      });
+    }
 
-    // Generate JWT using a mock ID and the provided username
-    const dummyId = '6688f8f8f8f8f8f8f8f8f8f8'; // valid MongoDB ObjectId format
+    // 3. Verify Password
+    const isMatch = await user.comparePassword(password);
+    if (!isMatch) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid username or password'
+      });
+    }
+
+    // 4. Generate JWT
     const token = jwt.sign(
-      { id: dummyId, username: username.toLowerCase(), role: 'admin' },
+      { id: user._id, username: user.username, role: user.role },
       process.env.JWT_SECRET || 'fallback_secret_key',
       { expiresIn: process.env.JWT_EXPIRES_IN || '24h' }
     );
 
-    // Respond with success
-    return res.json({
+    // 5. Respond
+    res.json({
       success: true,
       message: 'Login successful',
       token,
       user: {
-        id: dummyId,
-        username: username.toLowerCase(),
-        role: 'admin'
+        id: user._id,
+        username: user.username,
+        role: user.role
       }
     });
   } catch (error) {
