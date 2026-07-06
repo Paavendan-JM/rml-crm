@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const Brand = require('../models/Brand');
 const Activity = require('../models/Activity');
+const Renewal = require('../models/Renewal');
 
 const seedData = async () => {
   try {
@@ -20,7 +21,8 @@ const seedData = async () => {
     await User.deleteMany({});
     await Brand.deleteMany({});
     await Activity.deleteMany({});
-    console.log('Cleared existing users, brands, and activities.');
+    await Renewal.deleteMany({});
+    console.log('Cleared existing users, brands, activities, and renewals.');
 
     // 1. Seed Users
     console.log('Seeding users...');
@@ -164,6 +166,94 @@ const seedData = async () => {
     }
     console.log(`Seeded ${seededBrands.length} brands.`);
 
+    // 2.5 Seed Renewals
+    console.log('Seeding renewals...');
+    const renewalsData = [
+      {
+        brandId: seededBrands[0]._id,
+        currentPrimaryToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.nike_token_old_1.xyz',
+        currentSecondaryToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.nike_token_old_2.abc',
+        newPrimaryToken: seededBrands[0].primaryToken,
+        newSecondaryToken: seededBrands[0].secondaryToken,
+        currentPrimaryExpiry: addDays(baseDate, -30),
+        currentSecondaryExpiry: addDays(baseDate, -15),
+        newPrimaryExpiry: seededBrands[0].primaryExpiry,
+        newSecondaryExpiry: seededBrands[0].secondaryExpiry,
+        status: 'Completed',
+        requestedBy: 'admin',
+        requestedDate: addDays(baseDate, -20),
+        mailSent: true,
+        mailSentDate: addDays(baseDate, -20),
+        responseReceived: true,
+        responseReceivedDate: addDays(baseDate, -18),
+        approvedBy: 'admin',
+        approvedDate: addDays(baseDate, -17),
+        completedDate: addDays(baseDate, -17),
+        remarks: 'Previous tokens were expired. Fully renewed and verified.'
+      },
+      {
+        brandId: seededBrands[1]._id,
+        currentPrimaryToken: seededBrands[1].primaryToken,
+        currentSecondaryToken: '',
+        currentPrimaryExpiry: seededBrands[1].primaryExpiry,
+        currentSecondaryExpiry: null,
+        status: 'Waiting for RML',
+        requestedBy: 'admin',
+        requestedDate: addDays(baseDate, -2),
+        requestMethod: 'MANUAL',
+        requestEmailSubject: 'WhatsApp API Token Renewal Request: Amazon Prime IN',
+        requestEmailBody: 'Hi Route Mobile Team, please renew the JWT token for Amazon Prime IN account.',
+        mailSent: true,
+        mailSentDate: addDays(baseDate, -2),
+        remarks: 'Sent request to RML team support. Waiting for response.'
+      },
+      {
+        brandId: seededBrands[3]._id,
+        currentPrimaryToken: seededBrands[3].primaryToken,
+        currentSecondaryToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.zomato_token_old_2.abc',
+        newPrimaryToken: seededBrands[3].primaryToken,
+        newSecondaryToken: seededBrands[3].secondaryToken,
+        currentPrimaryExpiry: seededBrands[3].primaryExpiry,
+        currentSecondaryExpiry: addDays(baseDate, -10),
+        newPrimaryExpiry: seededBrands[3].primaryExpiry,
+        newSecondaryExpiry: seededBrands[3].secondaryExpiry,
+        status: 'Pending Approval',
+        requestedBy: 'admin',
+        requestedDate: addDays(baseDate, -4),
+        mailSent: true,
+        mailSentDate: addDays(baseDate, -4),
+        responseReceived: true,
+        responseReceivedDate: addDays(baseDate, -1),
+        remarks: 'New secondary token received. Awaiting admin approval and apply.'
+      },
+      {
+        brandId: seededBrands[6]._id,
+        currentPrimaryToken: seededBrands[6].primaryToken,
+        currentSecondaryToken: seededBrands[6].secondaryToken,
+        currentPrimaryExpiry: seededBrands[6].primaryExpiry,
+        currentSecondaryExpiry: seededBrands[6].secondaryExpiry,
+        status: 'Cancelled',
+        requestedBy: 'admin',
+        requestedDate: addDays(baseDate, -15),
+        completedDate: addDays(baseDate, -14),
+        remarks: 'Cancelled because client support plan is being restructured.'
+      }
+    ];
+
+    const seededRenewals = [];
+    for (const r of renewalsData) {
+      const renewalDoc = new Renewal(r);
+      const saved = await renewalDoc.save();
+      seededRenewals.push(saved);
+
+      // Update Brand back-reference to latestRenewal
+      await Brand.updateOne(
+        { _id: r.brandId },
+        { $set: { latestRenewal: saved._id } }
+      );
+    }
+    console.log(`Seeded ${seededRenewals.length} renewals.`);
+
     // 3. Seed Activity Logs
     console.log('Seeding activity logs...');
     const activities = [
@@ -218,7 +308,37 @@ const seedData = async () => {
     ];
 
     await Activity.insertMany(activities);
-    console.log('Seeded activity logs.');
+    
+    // Add renewal activities
+    const renewalActivities = [
+      {
+        brandId: seededBrands[0]._id,
+        brandName: seededBrands[0].name,
+        action: 'COMPLETED',
+        description: `Renewal completed. Applied new tokens to brand 'Nike India' (Renewal ID: ${seededRenewals[0].renewalId})`,
+        performedBy: 'admin',
+        timestamp: addDays(baseDate, -17)
+      },
+      {
+        brandId: seededBrands[1]._id,
+        brandName: seededBrands[1].name,
+        action: 'MAIL_SENT',
+        description: `Renewal request email sent to Route Mobile for brand 'Amazon Prime IN' (Renewal ID: ${seededRenewals[1].renewalId})`,
+        performedBy: 'admin',
+        timestamp: addDays(baseDate, -2)
+      },
+      {
+        brandId: seededBrands[3]._id,
+        brandName: seededBrands[3].name,
+        action: 'RESPONSE_RECEIVED',
+        description: `Received renewed secondary token from Route Mobile for brand 'Zomato Delivery' (Renewal ID: ${seededRenewals[2].renewalId})`,
+        performedBy: 'admin',
+        timestamp: addDays(baseDate, -1)
+      }
+    ];
+    await Activity.insertMany(renewalActivities);
+
+    console.log('Seeded activity logs and renewal activities.');
 
     console.log('Database seeding process completed successfully!');
     mongoose.connection.close();

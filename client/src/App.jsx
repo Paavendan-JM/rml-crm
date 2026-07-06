@@ -8,6 +8,8 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Brands from './pages/Brands';
 import BrandDetails from './pages/BrandDetails';
+import Renewals from './pages/Renewals';
+import RenewalDetails from './pages/RenewalDetails';
 
 function App() {
   return (
@@ -28,6 +30,8 @@ function App() {
           <Route index element={<Dashboard />} />
           <Route path="brands" element={<Brands />} />
           <Route path="brands/:id" element={<BrandDetails />} />
+          <Route path="renewals" element={<Renewals />} />
+          <Route path="renewals/:id" element={<RenewalDetails />} />
         </Route>
 
         {/* Catch-all Redirect */}

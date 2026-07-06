@@ -26,7 +26,9 @@ import {
   DialogContent,
   DialogContentText,
   DialogActions,
-  Stack
+  Stack,
+  Tabs,
+  Tab
 } from '@mui/material';
 import {
   ArrowBack as ArrowBackIcon,
@@ -41,7 +43,11 @@ import {
   Key as KeyIcon,
   Schedule as ScheduleIcon,
   Mail as MailIcon,
-  AutoAwesome as AiIcon
+  AutoAwesome as AiIcon,
+  Autorenew as AutorenewIcon,
+  FactCheck as ApprovalIcon,
+  Cancel as CancelIcon,
+  HourglassEmpty as HourglassIcon
 } from '@mui/icons-material';
 
 const BrandDetails = () => {
@@ -57,6 +63,7 @@ const BrandDetails = () => {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [copiedText, setCopiedText] = useState('');
   const [snackbarOpen, setSnackbarOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState(0);
 
   // 1. Fetch Brand Profile
   const { data: brand, isLoading, isError, error, refetch } = useQuery({
@@ -77,6 +84,18 @@ const BrandDetails = () => {
       return response.data.data;
     },
     enabled: !!brand // Only fetch after brand profile loaded
+  });
+
+  // 2.5 Fetch Brand Specific Renewal History
+  const { data: renewals, isLoading: renewalsLoading } = useQuery({
+    queryKey: ['brandRenewals', id],
+    queryFn: async () => {
+      const response = await api.get('/renewals', {
+        params: { brandId: id, limit: 100 }
+      });
+      return response.data.data;
+    },
+    enabled: !!brand
   });
 
   // 3. Update Brand Mutation
@@ -166,6 +185,45 @@ const BrandDetails = () => {
         Healthy ({days} days remaining)
       </Typography>
     );
+  };
+
+  const getRenewalStatusColor = (status) => {
+    switch (status) {
+      case 'Completed':
+        return { bg: 'rgba(16, 185, 129, 0.1)', color: '#10B981' };
+      case 'Cancelled':
+        return { bg: 'rgba(239, 68, 68, 0.1)', color: '#EF4444' };
+      case 'Approved':
+        return { bg: 'rgba(59, 130, 246, 0.1)', color: '#3B82F6' };
+      case 'Pending Approval':
+        return { bg: 'rgba(245, 158, 11, 0.1)', color: '#F59E0B' };
+      case 'Waiting for RML':
+        return { bg: 'rgba(217, 70, 239, 0.1)', color: '#D946EF' };
+      case 'Renewal Requested':
+        return { bg: 'rgba(99, 102, 241, 0.1)', color: '#6366F1' };
+      case 'Healthy':
+        return { bg: 'rgba(16, 185, 129, 0.1)', color: '#10B981' };
+      default:
+        return { bg: 'rgba(156, 163, 175, 0.1)', color: '#4B5563' };
+    }
+  };
+
+  const [startWorkflowLoading, setStartWorkflowLoading] = useState(false);
+  
+  const handleStartRenewalWorkflow = async () => {
+    setStartWorkflowLoading(true);
+    try {
+      const res = await api.post('/renewals', { brandId: id });
+      if (res.data.success) {
+        queryClient.invalidateQueries(['brandRenewals', id]);
+        queryClient.invalidateQueries(['brand', id]);
+        navigate(`/renewals/${res.data.data._id}`);
+      }
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to start renewal process.');
+    } finally {
+      setStartWorkflowLoading(false);
+    }
   };
 
   if (isLoading) {
@@ -273,196 +331,397 @@ const BrandDetails = () => {
 
         {/* Details and Token Cards */}
         <Grid item xs={12} lg={8}>
-          {/* General Configs */}
-          <Paper sx={{ p: 3, mb: 3 }}>
-            <Typography variant="subtitle1" fontWeight="600" color="primary" sx={{ mb: 2 }}>
-              General Information
-            </Typography>
-            <Grid container spacing={2}>
-              <Grid item xs={12} sm={6}>
-                <Typography variant="caption" color="text.secondary" display="block">
-                  Client ID (Internal)
-                </Typography>
-                <Typography variant="body1" fontWeight="500">
-                  {brand.clientId}
-                </Typography>
-              </Grid>
-              <Grid item xs={12} sm={6}>
-                <Typography variant="caption" color="text.secondary" display="block">
-                  Route Mobile Username
-                </Typography>
-                <Typography variant="body1" fontWeight="500">
-                  {brand.rmlUsername}
-                </Typography>
-              </Grid>
-              <Grid item xs={12} sm={6}>
-                <Typography variant="caption" color="text.secondary" display="block">
-                  Created Date
-                </Typography>
-                <Typography variant="body2">
-                  {new Date(brand.createdAt).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })}
-                </Typography>
-              </Grid>
-              <Grid item xs={12} sm={6}>
-                <Typography variant="caption" color="text.secondary" display="block">
-                  Last Updated Date
-                </Typography>
-                <Typography variant="body2">
-                  {new Date(brand.updatedAt).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })}
-                </Typography>
-              </Grid>
-            </Grid>
-          </Paper>
+          <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
+            <Tabs value={activeTab} onChange={(e, val) => setActiveTab(val)} aria-label="brand details tabs">
+              <Tab label="Profile Details" sx={{ textTransform: 'none', fontWeight: 600 }} />
+              <Tab label={`Renewal History (${renewals?.length || 0})`} sx={{ textTransform: 'none', fontWeight: 600 }} />
+            </Tabs>
+          </Box>
 
-          {/* Tokens Credentials */}
-          <Paper sx={{ p: 3, mb: 3 }}>
-            <Typography variant="subtitle1" fontWeight="600" color="primary" sx={{ mb: 2 }}>
-              Token Credentials
-            </Typography>
-
-            <List sx={{ p: 0 }}>
-              {/* Primary Token */}
-              <ListItem
-                disablePadding
-                sx={{
-                  flexDirection: 'column',
-                  alignItems: 'stretch',
-                  bgcolor: 'rgba(249, 250, 251, 1)',
-                  p: 2,
-                  borderRadius: 2,
-                  mb: 2,
-                  border: '1px solid #E5E7EB'
-                }}
-              >
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <KeyIcon color="primary" fontSize="small" />
-                    <Typography variant="subtitle2" fontWeight="600">
-                      Primary JWT Token
+          {activeTab === 0 ? (
+            <>
+              {/* General Configs */}
+              <Paper sx={{ p: 3, mb: 3 }}>
+                <Typography variant="subtitle1" fontWeight="600" color="primary" sx={{ mb: 2 }}>
+                  General Information
+                </Typography>
+                <Grid container spacing={2}>
+                  <Grid item xs={12} sm={6}>
+                    <Typography variant="caption" color="text.secondary" display="block">
+                      Client ID (Internal)
                     </Typography>
-                  </Box>
-                  {brand.primaryToken && (
-                    <Tooltip title="Copy Token">
-                      <IconButton size="small" onClick={() => handleCopy(brand.primaryToken, 'Primary Token')}>
-                        <CopyIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  )}
-                </Box>
-                {brand.primaryToken ? (
-                  <Typography
-                    variant="body2"
+                    <Typography variant="body1" fontWeight="500">
+                      {brand.clientId}
+                    </Typography>
+                  </Grid>
+                  <Grid item xs={12} sm={6}>
+                    <Typography variant="caption" color="text.secondary" display="block">
+                      Route Mobile Username
+                    </Typography>
+                    <Typography variant="body1" fontWeight="500">
+                      {brand.rmlUsername}
+                    </Typography>
+                  </Grid>
+                  <Grid item xs={12} sm={6}>
+                    <Typography variant="caption" color="text.secondary" display="block">
+                      Created Date
+                    </Typography>
+                    <Typography variant="body2">
+                      {new Date(brand.createdAt).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })}
+                    </Typography>
+                  </Grid>
+                  <Grid item xs={12} sm={6}>
+                    <Typography variant="caption" color="text.secondary" display="block">
+                      Last Updated Date
+                    </Typography>
+                    <Typography variant="body2">
+                      {new Date(brand.updatedAt).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })}
+                    </Typography>
+                  </Grid>
+                </Grid>
+              </Paper>
+
+              {/* Tokens Credentials */}
+              <Paper sx={{ p: 3, mb: 3 }}>
+                <Typography variant="subtitle1" fontWeight="600" color="primary" sx={{ mb: 2 }}>
+                  Token Credentials
+                </Typography>
+
+                <List sx={{ p: 0 }}>
+                  {/* Primary Token */}
+                  <ListItem
+                    disablePadding
                     sx={{
-                      wordBreak: 'break-all',
-                      bgcolor: '#fff',
-                      p: 1.5,
-                      borderRadius: 1.5,
-                      border: '1px solid #F3F4F6',
-                      fontFamily: 'monospace',
-                      fontSize: '0.8rem',
-                      maxHeight: 80,
-                      overflowY: 'auto'
+                      flexDirection: 'column',
+                      alignItems: 'stretch',
+                      bgcolor: 'rgba(249, 250, 251, 1)',
+                      p: 2,
+                      borderRadius: 2,
+                      mb: 2,
+                      border: '1px solid #E5E7EB'
                     }}
                   >
-                    {brand.primaryToken}
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <KeyIcon color="primary" fontSize="small" />
+                        <Typography variant="subtitle2" fontWeight="600">
+                          Primary JWT Token
+                        </Typography>
+                      </Box>
+                      {brand.primaryToken && (
+                        <Tooltip title="Copy Token">
+                          <IconButton size="small" onClick={() => handleCopy(brand.primaryToken, 'Primary Token')}>
+                            <CopyIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                    </Box>
+                    {brand.primaryToken ? (
+                      <Typography
+                        variant="body2"
+                        sx={{
+                          wordBreak: 'break-all',
+                          bgcolor: '#fff',
+                          p: 1.5,
+                          borderRadius: 1.5,
+                          border: '1px solid #F3F4F6',
+                          fontFamily: 'monospace',
+                          fontSize: '0.8rem',
+                          maxHeight: 80,
+                          overflowY: 'auto'
+                        }}
+                      >
+                        {brand.primaryToken}
+                      </Typography>
+                    ) : (
+                      <Typography variant="body2" color="text.secondary" sx={{ fontStyle: 'italic' }}>
+                        No token configured.
+                      </Typography>
+                    )}
+                    <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Typography variant="caption" color="text.secondary">
+                        Expiry: <b>{brand.primaryExpiry ? new Date(brand.primaryExpiry).toLocaleDateString() : 'None'}</b>
+                      </Typography>
+                      {renderDaysLeft(brand.primaryExpiry)}
+                    </Box>
+                  </ListItem>
+
+                  {/* Secondary Token */}
+                  <ListItem
+                    disablePadding
+                    sx={{
+                      flexDirection: 'column',
+                      alignItems: 'stretch',
+                      bgcolor: 'rgba(249, 250, 251, 1)',
+                      p: 2,
+                      borderRadius: 2,
+                      border: '1px solid #E5E7EB'
+                    }}
+                  >
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <KeyIcon color="secondary" fontSize="small" />
+                        <Typography variant="subtitle2" fontWeight="600">
+                          Secondary JWT Token
+                        </Typography>
+                      </Box>
+                      {brand.secondaryToken && (
+                        <Tooltip title="Copy Token">
+                          <IconButton size="small" onClick={() => handleCopy(brand.secondaryToken, 'Secondary Token')}>
+                            <CopyIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                    </Box>
+                    {brand.secondaryToken ? (
+                      <Typography
+                        variant="body2"
+                        sx={{
+                          wordBreak: 'break-all',
+                          bgcolor: '#fff',
+                          p: 1.5,
+                          borderRadius: 1.5,
+                          border: '1px solid #F3F4F6',
+                          fontFamily: 'monospace',
+                          fontSize: '0.8rem',
+                          maxHeight: 80,
+                          overflowY: 'auto'
+                        }}
+                      >
+                        {brand.secondaryToken}
+                      </Typography>
+                    ) : (
+                      <Typography variant="body2" color="text.secondary" sx={{ fontStyle: 'italic' }}>
+                        No token configured.
+                      </Typography>
+                    )}
+                    <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Typography variant="caption" color="text.secondary">
+                        Expiry: <b>{brand.secondaryExpiry ? new Date(brand.secondaryExpiry).toLocaleDateString() : 'None'}</b>
+                      </Typography>
+                      {renderDaysLeft(brand.secondaryExpiry)}
+                    </Box>
+                  </ListItem>
+                </List>
+              </Paper>
+
+              {/* Notes Card */}
+              <Paper sx={{ p: 3 }}>
+                <Typography variant="subtitle1" fontWeight="600" color="primary" sx={{ mb: 2 }}>
+                  Administrative Notes
+                </Typography>
+                {brand.notes ? (
+                  <Typography 
+                    variant="body2" 
+                    color="text.primary" 
+                    sx={{ 
+                      whiteSpace: 'pre-wrap', 
+                      bgcolor: '#F9FAFB', 
+                      p: 2, 
+                      borderRadius: 1.5,
+                      lineHeight: 1.6
+                    }}
+                  >
+                    {brand.notes}
                   </Typography>
                 ) : (
                   <Typography variant="body2" color="text.secondary" sx={{ fontStyle: 'italic' }}>
-                    No token configured.
+                    No administrative notes configured for this client.
                   </Typography>
                 )}
-                <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Typography variant="caption" color="text.secondary">
-                    Expiry: <b>{brand.primaryExpiry ? new Date(brand.primaryExpiry).toLocaleDateString() : 'None'}</b>
+              </Paper>
+            </>
+          ) : (
+            /* Renewal History Tab */
+            <Paper sx={{ p: 3 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+                <Box>
+                  <Typography variant="h6" fontWeight="600">
+                    Token Renewal Workflows History
                   </Typography>
-                  {renderDaysLeft(brand.primaryExpiry)}
+                  <Typography variant="caption" color="text.secondary">
+                    Timeline and status tracker of Route Mobile token renewals
+                  </Typography>
                 </Box>
-              </ListItem>
-
-              {/* Secondary Token */}
-              <ListItem
-                disablePadding
-                sx={{
-                  flexDirection: 'column',
-                  alignItems: 'stretch',
-                  bgcolor: 'rgba(249, 250, 251, 1)',
-                  p: 2,
-                  borderRadius: 2,
-                  border: '1px solid #E5E7EB'
-                }}
-              >
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <KeyIcon color="secondary" fontSize="small" />
-                    <Typography variant="subtitle2" fontWeight="600">
-                      Secondary JWT Token
-                    </Typography>
-                  </Box>
-                  {brand.secondaryToken && (
-                    <Tooltip title="Copy Token">
-                      <IconButton size="small" onClick={() => handleCopy(brand.secondaryToken, 'Secondary Token')}>
-                        <CopyIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  )}
-                </Box>
-                {brand.secondaryToken ? (
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      wordBreak: 'break-all',
-                      bgcolor: '#fff',
-                      p: 1.5,
-                      borderRadius: 1.5,
-                      border: '1px solid #F3F4F6',
-                      fontFamily: 'monospace',
-                      fontSize: '0.8rem',
-                      maxHeight: 80,
-                      overflowY: 'auto'
-                    }}
+                {brand.status !== 'Inactive' && (
+                  <Button
+                    variant="contained"
+                    color="primary"
+                    startIcon={<AutorenewIcon />}
+                    disabled={startWorkflowLoading}
+                    onClick={handleStartRenewalWorkflow}
+                    sx={{ textTransform: 'none' }}
                   >
-                    {brand.secondaryToken}
-                  </Typography>
-                ) : (
-                  <Typography variant="body2" color="text.secondary" sx={{ fontStyle: 'italic' }}>
-                    No token configured.
-                  </Typography>
+                    {startWorkflowLoading ? 'Starting...' : 'Request Renewal'}
+                  </Button>
                 )}
-                <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Typography variant="caption" color="text.secondary">
-                    Expiry: <b>{brand.secondaryExpiry ? new Date(brand.secondaryExpiry).toLocaleDateString() : 'None'}</b>
-                  </Typography>
-                  {renderDaysLeft(brand.secondaryExpiry)}
-                </Box>
-              </ListItem>
-            </List>
-          </Paper>
+              </Box>
 
-          {/* Notes Card */}
-          <Paper sx={{ p: 3 }}>
-            <Typography variant="subtitle1" fontWeight="600" color="primary" sx={{ mb: 2 }}>
-              Administrative Notes
-            </Typography>
-            {brand.notes ? (
-              <Typography 
-                variant="body2" 
-                color="text.primary" 
-                sx={{ 
-                  whiteSpace: 'pre-wrap', 
-                  bgcolor: '#F9FAFB', 
-                  p: 2, 
-                  borderRadius: 1.5,
-                  lineHeight: 1.6
-                }}
-              >
-                {brand.notes}
-              </Typography>
-            ) : (
-              <Typography variant="body2" color="text.secondary" sx={{ fontStyle: 'italic' }}>
-                No administrative notes configured for this client.
-              </Typography>
-            )}
-          </Paper>
+              {renewalsLoading ? (
+                <Box display="flex" justifyContent="center" py={6}>
+                  <CircularProgress />
+                </Box>
+              ) : !renewals || renewals.length === 0 ? (
+                <Box sx={{ py: 8, textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                  <AutorenewIcon sx={{ fontSize: 48, color: 'text.secondary', mb: 1.5, opacity: 0.5 }} />
+                  <Typography variant="subtitle1" fontWeight="600" color="text.primary">
+                    No Renewal History
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 3, maxWidth: 400 }}>
+                    There are no previous or active renewal processes configured for this brand client. Click the request button to start one.
+                  </Typography>
+                </Box>
+              ) : (
+                <Stack spacing={2.5}>
+                  {renewals.map((ren) => {
+                    const statusColor = getRenewalStatusColor(ren.status);
+                    return (
+                      <Paper 
+                        key={ren._id} 
+                        variant="outlined" 
+                        sx={{ 
+                          p: 2.5, 
+                          borderRadius: 2, 
+                          border: '1px solid #E5E7EB',
+                          position: 'relative',
+                          '&:hover': { boxShadow: 1 }
+                        }}
+                      >
+                        {/* Title Row */}
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 1, mb: 2 }}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                            <Typography variant="subtitle1" fontWeight="700" color="text.primary">
+                              {ren.renewalId}
+                            </Typography>
+                            <Chip 
+                              label={ren.status} 
+                              size="small" 
+                              sx={{ 
+                                bgcolor: statusColor.bg, 
+                                color: statusColor.color, 
+                                fontWeight: 700, 
+                                fontSize: '0.72rem' 
+                              }} 
+                            />
+                          </Box>
+                          
+                          <Button 
+                            variant="outlined" 
+                            size="small" 
+                            onClick={() => navigate(`/renewals/${ren._id}`)}
+                            sx={{ textTransform: 'none' }}
+                          >
+                            View Details
+                          </Button>
+                        </Box>
+
+                        {/* General Info Row */}
+                        <Grid container spacing={2} sx={{ mb: 2 }}>
+                          <Grid item xs={6} sm={3}>
+                            <Typography variant="caption" color="text.secondary" display="block">
+                              Requested Date
+                            </Typography>
+                            <Typography variant="body2" fontWeight="500">
+                              {ren.requestedDate ? new Date(ren.requestedDate).toLocaleDateString() : 'N/A'}
+                            </Typography>
+                          </Grid>
+                          <Grid item xs={6} sm={3}>
+                            <Typography variant="caption" color="text.secondary" display="block">
+                              Completed Date
+                            </Typography>
+                            <Typography variant="body2" fontWeight="500">
+                              {ren.completedDate ? new Date(ren.completedDate).toLocaleDateString() : 'Active'}
+                            </Typography>
+                          </Grid>
+                          <Grid item xs={6} sm={3}>
+                            <Typography variant="caption" color="text.secondary" display="block">
+                              Requested By
+                            </Typography>
+                            <Typography variant="body2" fontWeight="500">
+                              {ren.requestedBy || 'System'}
+                            </Typography>
+                          </Grid>
+                          <Grid item xs={6} sm={3}>
+                            <Typography variant="caption" color="text.secondary" display="block">
+                              Request Method
+                            </Typography>
+                            <Typography variant="body2" fontWeight="500">
+                              {ren.requestMethod}
+                            </Typography>
+                          </Grid>
+                        </Grid>
+
+                        <Divider sx={{ my: 1.5 }} />
+
+                        {/* Token Info Comparison */}
+                        <Grid container spacing={2}>
+                          <Grid item xs={12} sm={6}>
+                            <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5, fontWeight: 'bold' }}>
+                              Current Token Expiries
+                            </Typography>
+                            <Stack direction="row" spacing={1} sx={{ mb: 0.5 }}>
+                              <Chip 
+                                label={`P: ${ren.currentPrimaryExpiry ? new Date(ren.currentPrimaryExpiry).toLocaleDateString() : 'None'}`} 
+                                size="small"
+                                variant="outlined"
+                                sx={{ fontSize: '0.72rem' }}
+                              />
+                              <Chip 
+                                label={`S: ${ren.currentSecondaryExpiry ? new Date(ren.currentSecondaryExpiry).toLocaleDateString() : 'None'}`} 
+                                size="small"
+                                variant="outlined"
+                                sx={{ fontSize: '0.72rem' }}
+                              />
+                            </Stack>
+                          </Grid>
+
+                          <Grid item xs={12} sm={6}>
+                            <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5, fontWeight: 'bold' }}>
+                              New Token Expiries
+                            </Typography>
+                            {ren.newPrimaryExpiry || ren.newSecondaryExpiry ? (
+                              <Stack direction="row" spacing={1}>
+                                <Chip 
+                                  label={`P: ${ren.newPrimaryExpiry ? new Date(ren.newPrimaryExpiry).toLocaleDateString() : 'None'}`} 
+                                  size="small"
+                                  color="success"
+                                  variant="outlined"
+                                  sx={{ fontSize: '0.72rem' }}
+                                />
+                                <Chip 
+                                  label={`S: ${ren.newSecondaryExpiry ? new Date(ren.newSecondaryExpiry).toLocaleDateString() : 'None'}`} 
+                                  size="small"
+                                  color="success"
+                                  variant="outlined"
+                                  sx={{ fontSize: '0.72rem' }}
+                                />
+                              </Stack>
+                            ) : (
+                              <Typography variant="body2" color="text.secondary" sx={{ fontStyle: 'italic', fontSize: '0.8rem' }}>
+                                Not received yet
+                              </Typography>
+                            )}
+                          </Grid>
+                        </Grid>
+
+                        {/* Remarks */}
+                        {ren.remarks && (
+                          <Box sx={{ mt: 2, bgcolor: '#F9FAFB', p: 1.5, borderRadius: 1, border: '1px solid #F3F4F6' }}>
+                            <Typography variant="caption" color="text.secondary" display="block" sx={{ fontWeight: 'bold' }}>
+                              Workflow Remarks:
+                            </Typography>
+                            <Typography variant="body2" sx={{ fontSize: '0.82rem', mt: 0.3 }}>
+                              {ren.remarks}
+                            </Typography>
+                          </Box>
+                        )}
+                      </Paper>
+                    );
+                  })}
+                </Stack>
+              )}
+            </Paper>
+          )}
         </Grid>
 
         {/* Audit Logs and Future Placeholders */}

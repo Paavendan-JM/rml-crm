@@ -13,7 +13,7 @@ const ActivitySchema = new mongoose.Schema({
   action: {
     type: String,
     required: true,
-    enum: ['CREATE', 'EDIT', 'DELETE']
+    enum: ['CREATE', 'EDIT', 'DELETE', 'RENEWAL_REQUESTED', 'MAIL_SENT', 'RESPONSE_RECEIVED', 'APPROVED', 'COMPLETED', 'CANCELLED']
   },
   description: {
     type: String,

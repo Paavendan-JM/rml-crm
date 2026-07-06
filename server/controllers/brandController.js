@@ -67,6 +67,7 @@ const getBrands = async (req, res) => {
 
     // 6. Execute queries
     const brands = await Brand.find(query)
+      .populate('latestRenewal')
       .sort(sort)
       .skip(skip)
       .limit(pageSize);
@@ -98,7 +99,7 @@ const getBrands = async (req, res) => {
 const getBrandById = async (req, res) => {
   try {
     // Sync to ensure up-to-date status details
-    const brand = await Brand.findById(req.params.id);
+    const brand = await Brand.findById(req.params.id).populate('latestRenewal');
     if (!brand) {
       return res.status(404).json({
         success: false,

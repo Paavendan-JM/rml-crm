@@ -50,6 +50,11 @@ const BrandSchema = new mongoose.Schema({
   notes: {
     type: String,
     default: ''
+  },
+  latestRenewal: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Renewal',
+    default: null
   }
 }, {
   timestamps: true,

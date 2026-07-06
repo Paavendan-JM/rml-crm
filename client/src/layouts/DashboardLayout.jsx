@@ -29,7 +29,12 @@ import {
   ExitToApp as LogoutIcon,
   AccountCircle as AccountCircleIcon,
   History as HistoryIcon,
-  Key as KeyIcon
+  Key as KeyIcon,
+  Autorenew as AutorenewIcon,
+  HourglassEmpty as HourglassIcon,
+  FactCheck as ApprovalIcon,
+  CheckCircle as CompletedIcon,
+  Cancel as CancelIcon
 } from '@mui/icons-material';
 
 const drawerWidth = 260;
@@ -67,6 +72,33 @@ const DashboardLayout = () => {
     { text: 'Brands Management', icon: <BusinessIcon />, path: '/brands' }
   ];
 
+  const renewalItems = [
+    { text: 'All Renewals', icon: <AutorenewIcon />, path: '/renewals' },
+    { text: 'Pending Approval', icon: <ApprovalIcon />, path: '/renewals?status=Pending Approval' },
+    { text: 'Waiting for RML', icon: <HourglassIcon />, path: '/renewals?status=Waiting for RML' },
+    { text: 'Completed', icon: <CompletedIcon />, path: '/renewals?status=Completed' },
+    { text: 'Cancelled', icon: <CancelIcon />, path: '/renewals?status=Cancelled' }
+  ];
+
+  const isItemActive = (path) => {
+    const [pathname, search] = path.split('?');
+    if (pathname === '/') {
+      return location.pathname === '/';
+    }
+    const pathMatches = location.pathname === pathname;
+    if (!pathMatches) return false;
+    
+    if (search) {
+      return location.search.includes(search);
+    }
+    
+    if (pathname === '/renewals' && location.search) {
+      return false;
+    }
+    
+    return true;
+  };
+
   const drawerContent = (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', bgcolor: '#111827', color: '#fff' }}>
       {/* Brand Header */}
@@ -87,7 +119,7 @@ const DashboardLayout = () => {
       <Divider sx={{ bgcolor: 'rgba(255, 255, 255, 0.08)' }} />
       
       {/* Menu Navigation */}
-      <List sx={{ px: 1.5, py: 2, flexGrow: 1 }}>
+      <List sx={{ px: 1.5, pt: 2, pb: 1 }}>
         {menuItems.map((item) => {
           const isActive = location.pathname === item.path || 
             (item.path !== '/' && location.pathname.startsWith(item.path));
@@ -100,7 +132,7 @@ const DashboardLayout = () => {
                 }}
                 sx={{
                   borderRadius: 1.5,
-                  py: 1.2,
+                  py: 1.1,
                   px: 2,
                   color: isActive ? '#fff' : '#9CA3AF',
                   bgcolor: isActive ? '#1976D2' : 'transparent',
@@ -118,6 +150,50 @@ const DashboardLayout = () => {
                 <ListItemText 
                   primary={item.text} 
                   primaryTypographyProps={{ fontSize: '0.92rem', fontWeight: isActive ? '600' : '500' }} 
+                />
+              </ListItemButton>
+            </ListItem>
+          );
+        })}
+      </List>
+
+      <Divider sx={{ bgcolor: 'rgba(255, 255, 255, 0.08)' }} />
+
+      {/* Renewal Workflow Section */}
+      <Typography variant="caption" sx={{ px: 3.5, pt: 2, pb: 0.5, display: 'block', color: '#9CA3AF', fontWeight: 'bold', letterSpacing: '0.8px', fontSize: '0.72rem' }}>
+        RENEWAL WORKFLOW
+      </Typography>
+      
+      <List sx={{ px: 1.5, pb: 2, flexGrow: 1, overflowY: 'auto' }}>
+        {renewalItems.map((item) => {
+          const isActive = isItemActive(item.path);
+          return (
+            <ListItem key={item.text} disablePadding sx={{ mb: 0.5 }}>
+              <ListItemButton
+                onClick={() => {
+                  navigate(item.path);
+                  if (isMobile) setMobileOpen(false);
+                }}
+                sx={{
+                  borderRadius: 1.5,
+                  py: 0.9,
+                  px: 2,
+                  color: isActive ? '#fff' : '#9CA3AF',
+                  bgcolor: isActive ? '#1976D2' : 'transparent',
+                  '&:hover': {
+                    bgcolor: isActive ? '#1976D2' : 'rgba(255, 255, 255, 0.05)',
+                    color: '#fff',
+                    '& .MuiListItemIcon-root': { color: '#fff' }
+                  },
+                  transition: 'all 0.15s ease-in-out'
+                }}
+              >
+                <ListItemIcon sx={{ color: isActive ? '#fff' : '#9CA3AF', minWidth: 40, '& .MuiSvgIcon-root': { fontSize: '1.25rem' } }}>
+                  {item.icon}
+                </ListItemIcon>
+                <ListItemText 
+                  primary={item.text} 
+                  primaryTypographyProps={{ fontSize: '0.88rem', fontWeight: isActive ? '600' : '500' }} 
                 />
               </ListItemButton>
             </ListItem>
