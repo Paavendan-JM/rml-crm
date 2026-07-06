@@ -144,6 +144,19 @@ const Renewals = () => {
     }
   };
 
+  const getEmailStatusDetails = (row) => {
+    if (row.status === 'Waiting for RML') {
+      return { text: 'Waiting for RML', color: '#D946EF', bg: 'rgba(217, 70, 239, 0.1)' };
+    }
+    if (row.mailSent) {
+      return { text: 'Sent', color: '#10B981', bg: 'rgba(16, 185, 129, 0.1)' };
+    }
+    if (row.requestEmailSubject) {
+      return { text: 'Generated', color: '#3B82F6', bg: 'rgba(59, 130, 246, 0.1)' };
+    }
+    return { text: 'Not Generated', color: '#4B5563', bg: 'rgba(156, 163, 175, 0.1)' };
+  };
+
   const renewalsList = data?.data || [];
   const pagination = data?.pagination || { total: 0 };
 
@@ -295,6 +308,7 @@ const Renewals = () => {
                       Current Status
                     </TableSortLabel>
                   </TableCell>
+                  <TableCell>Email Status</TableCell>
                   <TableCell>
                     <TableSortLabel
                       active={sortBy === 'requestedDate'}
@@ -341,6 +355,23 @@ const Renewals = () => {
                             fontSize: '0.72rem' 
                           }} 
                         />
+                      </TableCell>
+                      <TableCell>
+                        {(() => {
+                          const emailDetails = getEmailStatusDetails(row);
+                          return (
+                            <Chip
+                              label={emailDetails.text}
+                              size="small"
+                              sx={{
+                                bgcolor: emailDetails.bg,
+                                color: emailDetails.color,
+                                fontWeight: 700,
+                                fontSize: '0.72rem'
+                              }}
+                            />
+                          );
+                        })()}
                       </TableCell>
                       <TableCell>
                         {row.requestedDate ? new Date(row.requestedDate).toLocaleDateString() : 'Draft'}

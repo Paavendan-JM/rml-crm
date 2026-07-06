@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import BrandModal from '../components/BrandModal';
+import EmailPreviewDialog from '../components/EmailPreviewDialog';
 import {
   Box,
   Paper,
@@ -64,6 +65,7 @@ const BrandDetails = () => {
   const [copiedText, setCopiedText] = useState('');
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState(0);
+  const [emailPreviewOpen, setEmailPreviewOpen] = useState(false);
 
   // 1. Fetch Brand Profile
   const { data: brand, isLoading, isError, error, refetch } = useQuery({
@@ -260,25 +262,40 @@ const BrandDetails = () => {
         >
           Back to Brands Directory
         </Button>
-        {isAdmin && (
-          <Stack direction="row" spacing={1.5}>
-            <Button
-              variant="outlined"
-              startIcon={<EditIcon />}
-              onClick={() => setModalOpen(true)}
-            >
-              Edit Profile
-            </Button>
+        <Stack direction="row" spacing={1.5}>
+          {brand?.status !== 'Inactive' && (
             <Button
               variant="contained"
-              color="error"
-              startIcon={<DeleteIcon />}
-              onClick={() => setDeleteConfirmOpen(true)}
+              color="info"
+              startIcon={<MailIcon />}
+              onClick={() => setEmailPreviewOpen(true)}
+              sx={{ textTransform: 'none' }}
             >
-              Delete Client
+              Generate Token Request
             </Button>
-          </Stack>
-        )}
+          )}
+          {isAdmin && (
+            <>
+              <Button
+                variant="outlined"
+                startIcon={<EditIcon />}
+                onClick={() => setModalOpen(true)}
+                sx={{ textTransform: 'none' }}
+              >
+                Edit Profile
+              </Button>
+              <Button
+                variant="contained"
+                color="error"
+                startIcon={<DeleteIcon />}
+                onClick={() => setDeleteConfirmOpen(true)}
+                sx={{ textTransform: 'none' }}
+              >
+                Delete Client
+              </Button>
+            </>
+          )}
+        </Stack>
       </Box>
 
       {/* Main Grid Profile Content */}
@@ -857,6 +874,17 @@ const BrandDetails = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* Email Preview Dialog */}
+      <EmailPreviewDialog
+        open={emailPreviewOpen}
+        onClose={() => setEmailPreviewOpen(false)}
+        brandId={brand?._id}
+        onSuccess={() => {
+          refetch();
+          queryClient.invalidateQueries(['brandRenewals', id]);
+        }}
+      />
 
       {/* Copy notification snackbar */}
       <Snackbar

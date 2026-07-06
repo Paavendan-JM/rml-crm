@@ -34,7 +34,9 @@ import {
   HourglassEmpty as HourglassIcon,
   FactCheck as ApprovalIcon,
   CheckCircle as CompletedIcon,
-  Cancel as CancelIcon
+  Cancel as CancelIcon,
+  Email as EmailIcon,
+  Settings as OperationsIcon
 } from '@mui/icons-material';
 
 const drawerWidth = 260;
@@ -69,7 +71,9 @@ const DashboardLayout = () => {
 
   const menuItems = [
     { text: 'Dashboard', icon: <DashboardIcon />, path: '/' },
-    { text: 'Brands Management', icon: <BusinessIcon />, path: '/brands' }
+    { text: 'Brands Management', icon: <BusinessIcon />, path: '/brands' },
+    { text: 'Email Center', icon: <EmailIcon />, path: '/email-center' },
+    { text: 'Operations Panel', icon: <OperationsIcon />, path: '/operations' }
   ];
 
   const renewalItems = [

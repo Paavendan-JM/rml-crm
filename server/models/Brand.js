@@ -55,6 +55,10 @@ const BrandSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Renewal',
     default: null
+  },
+  ignoredForRenewal: {
+    type: Boolean,
+    default: false
   }
 }, {
   timestamps: true,
